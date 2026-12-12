@@ -8,3 +8,11 @@ declare module '*.vue' {
   >
   export default component
 }
+
+interface ImportMetaEnv {
+  readonly VITE_BLOG_BASE_URL?: string
+}
+
+interface ImportMeta {
+  readonly env: ImportMetaEnv
+}

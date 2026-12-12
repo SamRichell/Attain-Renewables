@@ -1,0 +1,16 @@
+title: My Example Post Title
+date: 04-05-2026
+excerpt: You could reduce your construction site generator hours with battery storage. Here is how.
+cover: my-example-post/cover.jpg
+---
+Write your first paragraph here. Leave a blank line between paragraphs.
+
+This is a second paragraph. Several paragraphs in a row are fine.
+
+![Battery container on site](my-example-post/battery.jpg "Optional caption shown under the photo")
+
+More text after the first image. Put each image on its own, with a blank line above and below.
+
+![A second photo](my-example-post/generator.jpg)
+
+And a closing paragraph to finish the article.
