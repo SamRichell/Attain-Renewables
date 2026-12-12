@@ -1,0 +1,21 @@
+{
+  "name": "attain-blog-admin",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-12",
+  "workers_dev": false, // REQUIRED: a *.workers.dev URL would bypass Cloudflare Access
+  "preview_urls": false, // REQUIRED: same reason
+  "routes": [{ "pattern": "admin.attainrenewables.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "r2_buckets": [{ "binding": "BLOG_BUCKET", "bucket_name": "<BUCKET>" }],
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "<team>.cloudflareaccess.com",
+    "ACCESS_AUD": "<access-application-aud-tag>",
+    "ALLOWED_EMAILS": "", // comma-separated, compared lowercase
+    "ADMIN_ORIGIN": "https://admin.attainrenewables.com",
+    "PUBLIC_SITE_URL": "https://www.attainrenewables.com"
+  }
+}
