@@ -1,0 +1,22 @@
+{
+  "name": "attain-blog-admin",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-12",
+  "workers_dev": false, // REQUIRED: a *.workers.dev URL would bypass Cloudflare Access
+  "preview_urls": false, // REQUIRED: same reason
+  "routes": [{ "pattern": "admin.attainrenewables.com", "custom_domain": true }],
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "r2_buckets": [{ "binding": "BLOG_BUCKET", "bucket_name": "attain-renewables-assets" }],
+  // ACCESS_TEAM_DOMAIN, ACCESS_AUD and ALLOWED_EMAILS are Worker *secrets*, not vars,
+  // so admin emails and Access details never appear in this public repo.
+  // Set them with `npx wrangler secret put <NAME>` (see docs/admin-setup.md).
+  // Local copies live in .dev.vars (git-ignored). Until all three are set the Worker refuses every request.
+  "vars": {
+    "ADMIN_ORIGIN": "https://admin.attainrenewables.com",
+    "PUBLIC_SITE_URL": "https://www.attainrenewables.com"
+  }
+}
