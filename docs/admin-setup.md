@@ -69,9 +69,10 @@ Update **both** the Access policy and the `ALLOWED_EMAILS` secret. Run `npx wran
 
 ## 8. Editing and deleting posts
 
-The admin has three pages (use the links in the header):
+The admin has four pages (use the links in the header):
 
 - **New post** (`/newblog`): publish a new post.
+- **Import from LinkedIn** (`/linkedin`): turn a LinkedIn post into a blog post (see section 9).
 - **All posts** (`/posts`): every post with **Edit** and **Delete** buttons.
 - **Edit** (`/edit/<slug>`): change the title, date, excerpt, text, pictures and optionally the cover. The post's web address (slug) never changes, even if the title does. If someone else saved the same post in the meantime, saving shows "This post was changed by someone else" and a Reload button; nothing is overwritten.
 
@@ -92,6 +93,21 @@ Delete asks you to type the post's title (or `delete`). The post is removed from
 ### Optional: empty the trash after 30 days
 
 Cloudflare dashboard → R2 → your bucket → Settings → **Object lifecycle rules** → add a rule that deletes objects with the prefix `trash/` after 30 days. The admin does not do this by itself; without the rule, the trash is kept forever.
+
+## 9. Importing a LinkedIn post
+
+LinkedIn doesn't let this site read posts automatically, so you paste them in:
+
+1. Open the post on LinkedIn. Click **•••** → **Copy link to post**.
+2. Select and copy the post's text.
+3. In the admin, open **Import from LinkedIn**. Paste the link and the text.
+4. If the post has a picture, right-click it on LinkedIn → **Save image**, then choose that file under **Picture**. It becomes the list cover and the first picture in the article.
+5. Open **Details** to check the title, date and excerpt. They are filled in for you and you can change them. Untick **Remove hashtags at the end** if you want to keep them.
+6. Check the preview and press **Publish post**.
+
+The **date is read from the link automatically** (LinkedIn post links contain the time the post was created). If the link has no readable date, today's date is used.
+
+The published post shows a "View the original post on LinkedIn →" link under the article. Only LinkedIn post links (`linkedin.com/posts/…` or `linkedin.com/feed/update/…`) are accepted, and tracking parameters are removed. Posts without a picture show the Attain logo on the blog list. You can add, change or remove the LinkedIn link of any post later in **New post** or **Edit**.
 
 ## Notes
 

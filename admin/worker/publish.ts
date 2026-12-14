@@ -1,3 +1,4 @@
+import { parseLinkedInUrl } from '../shared/linkedin'
 import { ValidationError, type ParsedEdit, type ParsedPost } from './validate'
 
 export class PublishError extends Error {
@@ -91,11 +92,13 @@ export async function publishPost(
       )
     }
 
-    // 3. Cover (no extension; the list card reads it from here).
-    await putNew(coverKey, post.cover.bytes, { httpMetadata: { contentType: post.cover.kind.mime } })
+    // 3. Cover (no extension; the list card reads it from here). Absent only for posts with a `source`.
+    if (post.cover) await putNew(coverKey, post.cover.bytes, { httpMetadata: { contentType: post.cover.kind.mime } })
 
     // 4. Post JSON. No `content` field, no email.
-    await putNew(postKey, JSON.stringify({ title: post.title, slug, date: post.date, blocks }), {
+    const body: Record<string, unknown> = { title: post.title, slug, date: post.date, blocks }
+    if (post.source) body.source = { type: post.source.type, url: post.source.url }
+    await putNew(postKey, JSON.stringify(body), {
       httpMetadata: JSON_META,
       customMetadata: { createdBy: email, createdAt: new Date().toISOString() },
     })
@@ -111,7 +114,7 @@ export async function publishPost(
         slug,
         date: post.date,
         excerpt: post.excerpt,
-        image: slug,
+        image: post.cover ? slug : '',
       }
       const res = await bucket.put(INDEX_KEY, JSON.stringify([...entries, entry]), {
         httpMetadata: JSON_META,
@@ -237,6 +240,10 @@ export async function getPost(bucket: R2Bucket, slug: string): Promise<Record<st
   const blocks = publicBlocks(p.blocks)
   if (blocks) out.blocks = blocks
   else if (typeof p.content === 'string') out.content = p.content
+  // Only a source that still passes the URL check is handed to the editor (and so can be saved back).
+  const src = typeof p.source === 'object' && p.source !== null ? (p.source as Record<string, unknown>) : null
+  const srcUrl = src && src.type === 'linkedin' ? parseLinkedInUrl(src.url) : null
+  if (srcUrl) out.source = { type: 'linkedin', url: srcUrl }
   out.version = obj.etag
   return out
 }
@@ -308,7 +315,9 @@ export async function editPost(
     }
     meta.updatedBy = email
     meta.updatedAt = new Date().toISOString()
-    const res = await bucket.put(postKey, JSON.stringify({ title: edit.title, slug, date: edit.date, blocks }), {
+    const body: Record<string, unknown> = { title: edit.title, slug, date: edit.date, blocks }
+    if (edit.source) body.source = { type: edit.source.type, url: edit.source.url }
+    const res = await bucket.put(postKey, JSON.stringify(body), {
       httpMetadata: JSON_META,
       customMetadata: meta,
       onlyIf: { etagMatches: current.etag },
@@ -330,7 +339,8 @@ export async function editPost(
       const next = entries.map((e) => {
         if (slugOf(e) !== slug) return e
         found = true
-        return { ...(e as object), title: edit.title, date: edit.date, excerpt: edit.excerpt }
+        // A newly added cover makes the list card use it (the entry has image '' for a post created without one).
+        return { ...(e as object), title: edit.title, date: edit.date, excerpt: edit.excerpt, ...(edit.cover ? { image: slug } : {}) }
       })
       if (!found) next.push({ id: nextId(entries), title: edit.title, slug, date: edit.date, excerpt: edit.excerpt, image: slug })
       return next

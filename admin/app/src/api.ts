@@ -26,6 +26,7 @@ export interface LoadedPost {
   version: string
   blocks?: LoadedBlock[]
   content?: string
+  source?: { type: 'linkedin'; url: string }
 }
 
 export const WRITE_HEADERS = { 'X-Admin-Request': '1' }
@@ -44,4 +45,4 @@ export function errorMessage(res: Response, data: Record<string, unknown>): stri
   return typeof data.error === 'string' ? data.error : `Something went wrong (${res.status})`
 }
 
-export type Route = { name: 'new' } | { name: 'posts' } | { name: 'edit'; slug: string }
+export type Route = { name: 'new' } | { name: 'linkedin' } | { name: 'posts' } | { name: 'edit'; slug: string }

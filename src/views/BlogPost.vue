@@ -66,12 +66,17 @@
         <div class="prose prose-lg max-w-none mb-4" v-html="post.content"></div>
         <img :src="BLOG_BASE_URL + '/blog/images/' + post.slug" :alt="post.title" class="w-full object-cover" />
       </template>
+      <p v-if="linkedinHref" class="mt-10">
+        <a :href="linkedinHref" target="_blank" rel="noopener noreferrer" class="text-green-600 hover:underline font-medium">
+          View the original post on LinkedIn →
+        </a>
+      </p>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, onUnmounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { BLOG_BASE_URL, resolveBlogImage } from '../lib/blog'
 
@@ -93,7 +98,27 @@ interface BlogPost {
   date: string
   content?: string
   blocks?: (TextBlock | ImageBlock)[]
+  source?: { type: string; url: string }
 }
+
+// Defence in depth: the post JSON is data from a bucket, so the link is re-checked here and an unchecked
+// URL is never bound to href (which would allow javascript: links).
+const linkedinHref = computed(() => {
+  const s = post.value?.source
+  if (!s || s.type !== 'linkedin' || typeof s.url !== 'string') return null
+  try {
+    const u = new URL(s.url)
+    const ok =
+      u.protocol === 'https:' &&
+      (u.hostname === 'www.linkedin.com' || u.hostname === 'linkedin.com') &&
+      u.username === '' &&
+      u.password === '' &&
+      u.port === ''
+    return ok ? u.href : null
+  } catch {
+    return null
+  }
+})
 
 const splitParagraphs = (text: string) =>
   text

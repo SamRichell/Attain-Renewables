@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import EditPost from './EditPost.vue'
+import LinkedInImport from './LinkedInImport.vue'
 import NewBlog from './NewBlog.vue'
 import PostsList from './PostsList.vue'
 import type { Route } from './api'
@@ -9,7 +10,7 @@ import { btn, btnPrimary } from './styles'
 const props = defineProps<{ route: Route }>()
 
 const reload = () => window.location.reload()
-const heading = { new: 'New blog post', posts: 'All posts', edit: 'Edit post' }[props.route.name]
+const heading = { new: 'New blog post', linkedin: 'Import from LinkedIn', posts: 'All posts', edit: 'Edit post' }[props.route.name]
 
 const me = ref<{ state: 'loading' | 'ok' | 'expired' | 'forbidden' | 'error'; email: string }>({
   state: 'loading',
@@ -42,6 +43,7 @@ const navLink = (active: boolean) =>
       <h1 class="text-2xl font-bold text-green-700">Attain Renewables · {{ heading }}</h1>
       <nav class="flex items-center gap-1" aria-label="Admin">
         <a href="/newblog" :class="navLink(route.name === 'new')" :aria-current="route.name === 'new' ? 'page' : undefined">New post</a>
+        <a href="/linkedin" :class="navLink(route.name === 'linkedin')" :aria-current="route.name === 'linkedin' ? 'page' : undefined">Import from LinkedIn</a>
         <a href="/posts" :class="navLink(route.name === 'posts')" :aria-current="route.name === 'posts' ? 'page' : undefined">All posts</a>
       </nav>
       <div class="flex items-center gap-4 text-sm text-gray-600">
@@ -69,6 +71,7 @@ const navLink = (active: boolean) =>
 
     <template v-else>
       <NewBlog v-if="route.name === 'new'" />
+      <LinkedInImport v-else-if="route.name === 'linkedin'" />
       <PostsList v-else-if="route.name === 'posts'" />
       <EditPost v-else :slug="route.slug" />
     </template>

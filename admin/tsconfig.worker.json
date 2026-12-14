@@ -11,5 +11,5 @@
     "skipLibCheck": true,
     "isolatedModules": true
   },
-  "include": ["worker/**/*.ts", "test/**/*.ts", "vitest.config.ts"]
+  "include": ["worker/**/*.ts", "shared/**/*.ts", "test/**/*.ts", "app/src/linkedin.ts", "app/src/importText.ts", "vitest.config.ts"]
 }

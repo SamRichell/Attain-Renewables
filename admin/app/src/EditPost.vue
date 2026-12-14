@@ -34,12 +34,14 @@ async function load() {
             : { type: 'text', text: str(b.text) },
         )
       : undefined
+    const src = typeof data.source === 'object' && data.source !== null ? (data.source as Record<string, unknown>) : null
     post.value = {
       slug: props.slug,
       title: str(data.title),
       date: str(data.date),
       excerpt: str(data.excerpt),
       version: data.version,
+      ...(src && src.type === 'linkedin' && typeof src.url === 'string' ? { source: { type: 'linkedin' as const, url: src.url } } : {}),
       ...(blocks ? { blocks } : { content: str(data.content) }),
     }
     formKey.value++
