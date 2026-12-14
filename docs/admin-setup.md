@@ -22,18 +22,29 @@ Zero Trust → Access → Applications → **Add an application** → **Self-hos
 - Include → **Emails**, listing exactly who may publish.
 - Optionally require MFA when using Google.
 
-## 4. Fill in `admin/wrangler.jsonc`
+## 4. Configure the Worker
 
-Copy the application's **AUD tag** (shown on the application's overview page) and your team domain, then edit these values:
+**Bucket name:** set `r2_buckets[0].bucket_name` in `admin/wrangler.jsonc` to your R2 bucket's name. It's the only value that goes in that file.
 
-| Key | Value |
+**Secrets:** the GitHub repo is public, so the Access details and admin emails are stored as Cloudflare Worker **secrets**, never in `wrangler.jsonc`. From the `admin` folder, run each command and paste the value when asked:
+
+```powershell
+npx wrangler secret put ACCESS_TEAM_DOMAIN
+```
+```powershell
+npx wrangler secret put ACCESS_AUD
+```
+```powershell
+npx wrangler secret put ALLOWED_EMAILS
+```
+
+| Secret | Value |
 |---|---|
-| `r2_buckets[0].bucket_name` | the name of your R2 bucket (replaces `<BUCKET>`) |
-| `ACCESS_TEAM_DOMAIN` | `<team>.cloudflareaccess.com` |
-| `ACCESS_AUD` | the AUD tag |
-| `ALLOWED_EMAILS` | comma-separated, same people as the Access policy, e.g. `"a@example.com,b@example.com"` |
+| `ACCESS_TEAM_DOMAIN` | `<team>.cloudflareaccess.com` (Zero Trust → Settings → Team name and domain) |
+| `ACCESS_AUD` | the application's AUD tag (Access controls → Applications → your app → Edit → Additional settings) |
+| `ALLOWED_EMAILS` | comma-separated, same people as the Access policy, e.g. `a@example.com,b@example.com` |
 
-Until these are filled in, the Worker answers every API call with `500 Server not configured` and `wrangler` refuses to deploy the `<BUCKET>` placeholder. None of these values are secrets.
+Cloudflare won't show secret values again, so keep a copy in `admin/.dev.vars`, which git ignores and never commits. Until all three secrets are set, the Worker answers every API call with `500 Server not configured`.
 
 ## 5. Deploy
 
@@ -54,7 +65,7 @@ npm run deploy
 
 ## 7. Adding or removing people
 
-Update **both** the Access policy and `ALLOWED_EMAILS`, then run `npm run deploy` again. A person must be on both lists to get in.
+Update **both** the Access policy and the `ALLOWED_EMAILS` secret. Run `npx wrangler secret put ALLOWED_EMAILS` in the `admin` folder with the full new list; it takes effect straight away, no deploy needed. A person must be on both lists to get in.
 
 ## Notes
 
