@@ -116,3 +116,109 @@ export async function seedBucket(index: unknown = [{ id: 7, title: 'Old', slug: 
   await bucket.put('blog/index.json', JSON.stringify(index))
   return bucket
 }
+
+// ---- edit / delete helpers ----
+export interface ApiOptions {
+  token?: string | null
+  origin?: string | null
+  adminHeader?: string | null
+  body?: BodyInit | null
+  contentType?: string | null
+  contentLength?: 'auto' | 'none' | number
+}
+
+/** A request to any /api path with the usual auth + CSRF headers (each can be overridden or removed). */
+export async function api(method: string, path: string, o: ApiOptions = {}): Promise<Request> {
+  const headers: Record<string, string> = {}
+  const token = o.token === undefined ? await signToken() : o.token
+  if (token) headers['Cf-Access-Jwt-Assertion'] = token
+  if (o.origin !== null) headers['Origin'] = o.origin ?? ORIGIN
+  if (o.adminHeader !== null) headers['X-Admin-Request'] = o.adminHeader ?? '1'
+  if (o.contentType) headers['Content-Type'] = o.contentType
+  let body: ArrayBuffer | undefined
+  if (o.body !== undefined && o.body !== null) {
+    body = await new Response(o.body).arrayBuffer()
+    const cl = o.contentLength ?? 'auto'
+    if (cl === 'auto') headers['Content-Length'] = String(body.byteLength)
+    else if (cl !== 'none') headers['Content-Length'] = String(cl)
+  }
+  return new Request(`${ORIGIN}${path}`, { method, headers, body })
+}
+
+export const deleteRequest = (slug: string, confirm: unknown = slug, o: ApiOptions = {}) =>
+  api('DELETE', `/api/posts/${slug}`, {
+    body: JSON.stringify({ confirm }),
+    contentType: 'application/json',
+    ...o,
+  })
+
+export interface EditOptions extends ApiOptions {
+  meta?: unknown
+  rawMeta?: string
+  files?: Record<string, { bytes: Uint8Array; type?: string }>
+  extraFields?: Record<string, string>
+}
+
+export async function editRequest(slug: string, o: EditOptions = {}): Promise<Request> {
+  const fd = new FormData()
+  fd.append('meta', o.rawMeta ?? JSON.stringify(o.meta))
+  for (const [name, f] of Object.entries(o.files ?? {})) {
+    fd.append(name, new File([f.bytes], 'x.bin', { type: f.type ?? 'application/octet-stream' }))
+  }
+  for (const [k, v] of Object.entries(o.extraFields ?? {})) fd.append(k, v)
+  const res = new Response(fd)
+  return api('PUT', `/api/posts/${slug}`, {
+    ...o,
+    body: await res.arrayBuffer(),
+    contentType: res.headers.get('content-type')!,
+  })
+}
+
+export interface SeedPostOptions {
+  slug?: string
+  legacy?: boolean
+  images?: string[]
+  extraImages?: number
+}
+
+/**
+ * Seeds a post the way the Worker would have written it (or a legacy one with only `content`),
+ * its cover, its images and its index entry. Returns the keys and the post's etag.
+ */
+export async function seedPost(bucket: R2Bucket, o: SeedPostOptions = {}) {
+  const slug = o.slug ?? 'solar'
+  const imgs = o.images ?? (o.legacy ? [] : [`${slug}/0-aaaaaaaa.png`, `${slug}/1-bbbbbbbb.jpg`])
+  const blocks: unknown[] = [{ type: 'text', text: 'Intro.' }]
+  imgs.forEach((src, i) => {
+    blocks.push({ type: 'image', src, alt: `alt ${i}`, caption: `cap ${i}` }, { type: 'text', text: `After ${i}.` })
+  })
+  for (const src of imgs) {
+    await bucket.put(`blog/images/${src}`, src.endsWith('.png') ? PNG() : JPG(), {
+      httpMetadata: { contentType: src.endsWith('.png') ? 'image/png' : 'image/jpeg' },
+    })
+  }
+  const body = o.legacy
+    ? { title: `Post ${slug}`, slug, date: '01-02-2026', content: '<p>Hello<br><br>World</p>' }
+    : { title: `Post ${slug}`, slug, date: '01-02-2026', blocks }
+  await bucket.put(`blog/posts/${slug}.json`, JSON.stringify(body), {
+    httpMetadata: { contentType: 'application/json', cacheControl: 'public, max-age=60' },
+    customMetadata: { createdBy: 'creator@example.test', createdAt: '2026-01-01T00:00:00.000Z' },
+  })
+  await bucket.put(`blog/images/${slug}`, JPG(), { httpMetadata: { contentType: 'image/jpeg' } })
+  const idx = (await (await bucket.get('blog/index.json'))!.json()) as Record<string, unknown>[]
+  idx.push({ id: 1 + Math.max(0, ...idx.map((e) => Number(e.id) || 0)), title: `Post ${slug}`, slug, date: '01-02-2026', excerpt: `Excerpt ${slug}`, image: slug })
+  await bucket.put('blog/index.json', JSON.stringify(idx), { httpMetadata: { contentType: 'application/json' } })
+  const etag = (await bucket.head(`blog/posts/${slug}.json`))!.etag
+  return { slug, imgs, etag }
+}
+
+export async function allKeys(bucket: R2Bucket, prefix?: string): Promise<string[]> {
+  const out: string[] = []
+  let cursor: string | undefined
+  do {
+    const l = await bucket.list({ prefix, cursor })
+    out.push(...l.objects.map((o) => o.key))
+    cursor = l.truncated ? l.cursor : undefined
+  } while (cursor)
+  return out.sort()
+}

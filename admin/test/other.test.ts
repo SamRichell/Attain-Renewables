@@ -25,16 +25,8 @@ describe('other', () => {
   it('wrong method on a known path → 405', async () => {
     const token = await signToken()
     expect((await call(new Request(`${ORIGIN}/api/me`, { method: 'POST', headers: { 'Cf-Access-Jwt-Assertion': token } }))).status).toBe(405)
-    expect((await get('/api/posts', token)).status).toBe(405)
+    expect((await call(new Request(`${ORIGIN}/api/posts`, { method: 'DELETE', headers: { 'Cf-Access-Jwt-Assertion': token } }))).status).toBe(405)
   })
-  it('there are no edit or delete endpoints', async () => {
-    const token = await signToken()
-    for (const method of ['PUT', 'PATCH', 'DELETE']) {
-      const res = await call(new Request(`${ORIGIN}/api/posts/some-slug`, { method, headers: { 'Cf-Access-Jwt-Assertion': token } }))
-      expect(res.status).toBe(404)
-    }
-  })
-
   it('every response carries the security headers', async () => {
     await seedBucket()
     const token = await signToken()
@@ -44,7 +36,7 @@ describe('other', () => {
       await get('/api/me', await signToken({ email: 'x@example.test' })), // 403
       await get('/api/me', token, makeEnv({ ALLOWED_EMAILS: '' })), // 500
       await get('/api/nope', token), // 404
-      await get('/api/posts', token), // 405
+      await call(new Request(`${ORIGIN}/api/posts`, { method: 'PATCH', headers: { 'Cf-Access-Jwt-Assertion': token } })), // 405
       await call(await uploadRequest({ origin: null })), // 403 CSRF
       await call(await uploadRequest({ contentLength: 31 * 1024 * 1024 })), // 413
       await call(await uploadRequest({ rawMeta: '{' })), // 400
