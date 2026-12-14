@@ -38,8 +38,34 @@
       </router-link>
       <h1 class="text-4xl font-bold mb-2">{{ post.title }}</h1>
       <p class="text-gray-500 mb-10">{{ post.date }}</p>
-      <div class="prose prose-lg max-w-none mb-4" v-html="post.content"></div>
-      <img :src="'https://cdn.attainrenewables.com/blog/images/' + post.slug" :alt="post.title" class="w-full object-cover" />
+      <div v-if="post.blocks && post.blocks.length">
+        <template v-for="(block, i) in post.blocks" :key="i">
+          <template v-if="block.type === 'text'">
+            <p
+              v-for="(para, j) in splitParagraphs(block.text)"
+              :key="j"
+              class="text-lg leading-relaxed text-gray-800 mb-6"
+            >
+              <template v-for="(line, k) in para.split('\n')" :key="k"><br v-if="k > 0" />{{ line }}</template>
+            </p>
+          </template>
+          <figure v-else-if="block.type === 'image'" class="my-10">
+            <img
+              :src="resolveBlogImage(block.src)"
+              :alt="block.alt ?? ''"
+              loading="lazy"
+              class="w-full rounded-lg"
+            />
+            <figcaption v-if="block.caption" class="mt-3 text-sm text-gray-500 text-center">
+              {{ block.caption }}
+            </figcaption>
+          </figure>
+        </template>
+      </div>
+      <template v-else>
+        <div class="prose prose-lg max-w-none mb-4" v-html="post.content"></div>
+        <img :src="BLOG_BASE_URL + '/blog/images/' + post.slug" :alt="post.title" class="w-full object-cover" />
+      </template>
     </div>
   </div>
 </template>
@@ -47,14 +73,34 @@
 <script setup lang="ts">
 import { ref, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
+import { BLOG_BASE_URL, resolveBlogImage } from '../lib/blog'
+
+interface TextBlock {
+  type: 'text'
+  text: string
+}
+
+interface ImageBlock {
+  type: 'image'
+  src: string
+  alt?: string
+  caption?: string
+}
 
 interface BlogPost {
   title: string
   slug: string
   date: string
-  content: string
-  // optional image, etc.
+  content?: string
+  blocks?: (TextBlock | ImageBlock)[]
 }
+
+const splitParagraphs = (text: string) =>
+  text
+    .trim()
+    .split(/\n\s*\n/)
+    .map((p) => p.trim())
+    .filter(Boolean)
 
 const route = useRoute()
 const slug = route.params.slug as string
@@ -78,7 +124,7 @@ const fetchPost = async () => {
   isNotFound.value = false
   post.value = null
 
-  const baseUrl = "https://cdn.attainrenewables.com"
+  const baseUrl = BLOG_BASE_URL
   if (!baseUrl) {
     error.value = 'Missing R2 base URL configuration'
     loading.value = false

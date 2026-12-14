@@ -35,7 +35,7 @@
           :key="post.id"
           class="bg-white rounded-lg shadow-md overflow-hidden"
         >
-          <img :src="'https://cdn.attainrenewables.com/blog/images/' + post.slug" :alt="post.title" class="w-full h-48 object-cover" />
+          <img :src="BLOG_BASE_URL + '/blog/images/' + post.slug" :alt="post.title" class="w-full h-48 object-cover" />
           <div class="p-6">
             <p class="text-sm text-gray-500 mb-2">{{ post.date }}</p>
             <h2 class="text-xl font-semibold mb-2">{{ post.title }}</h2>
@@ -89,6 +89,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { BLOG_BASE_URL } from '../lib/blog'
 
 // Types for blog post metadata
 interface BlogPost {
@@ -120,7 +121,7 @@ const fetchPosts = async () => {
   loading.value = true
   error.value = null
 
-  const baseUrl = "https://cdn.attainrenewables.com"
+  const baseUrl = BLOG_BASE_URL
   if (!baseUrl) {
     error.value = 'Missing R2 base URL configuration'
     loading.value = false

@@ -1,6 +1,6 @@
 <template>
   <header class="transition-all duration-300" :class="headerClass">
-    <nav class="container mx-auto px-6 py-4 flex justify-between items-center">
+    <nav class="w-full max-w-screen-xl mx-auto px-6 py-4 flex justify-between items-center">
       <!-- Logo -->
       <router-link to="/" class="shrink-0">
         <img :src="logoSrc" class="h-12 xl:h-20 w-auto block object-contain" alt="Logo" />
@@ -53,7 +53,7 @@
       class="md:hidden overflow-hidden transition-all duration-300 border-t border-gray-100"
       :class="mobileOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0 border-transparent'"
     >
-      <div class="container mx-auto px-6 py-4 flex flex-col gap-1">
+      <div class="w-full max-w-screen-xl mx-auto px-6 py-4 flex flex-col gap-1">
         <router-link
           v-for="link in navLinks"
           :key="link.to"
