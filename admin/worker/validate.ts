@@ -91,16 +91,22 @@ async function readImage(v: string | File | null, label: string): Promise<ImageD
   return { bytes, kind }
 }
 
-export async function parseUpload(form: FormData): Promise<ParsedPost> {
-  // ---- form field names ----
+type Pending =
+  | { type: 'text'; text: string }
+  | { type: 'image'; file?: string; existing?: string; alt: string; caption?: string }
+
+/** Rejects unknown form fields and duplicates; returns the set of field names present. */
+function checkFormFields(form: FormData): Set<string> {
   const seen = new Set<string>()
   for (const key of form.keys()) {
     if (!ALLOWED_FIELD_RE.test(key)) bad('Unexpected form field')
     if (seen.has(key)) bad(`Duplicate form field "${key}"`)
     seen.add(key)
   }
+  return seen
+}
 
-  // ---- meta ----
+function parseMeta(form: FormData): Record<string, unknown> {
   const rawMeta = form.get('meta')
   if (typeof rawMeta !== 'string') return bad('meta is required')
   let meta: unknown
@@ -110,29 +116,29 @@ export async function parseUpload(form: FormData): Promise<ParsedPost> {
     return bad('meta is not valid JSON')
   }
   if (!isPlainObject(meta)) return bad('meta must be an object')
-  checkKeys(meta, ['title', 'date', 'excerpt', 'blocks'], 'meta')
+  return meta
+}
 
+function parseTitleDateExcerpt(meta: Record<string, unknown>) {
   const title = singleLine(meta.title, 'Title', 150)
   const excerpt = singleLine(meta.excerpt, 'Excerpt', 300)
   const date = str(meta.date, 'Date')
   if (!validDate(date)) bad('Date must be a real date in DD-MM-YYYY format')
+  return { title, excerpt, date }
+}
 
-  // ---- slug ----
-  const slug = slugify(title)
-  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length < 3 || slug.length > 100) {
-    bad('Title must produce a URL of 3 to 100 letters, numbers and dashes. Use more letters or numbers.')
-  }
-
-  // ---- blocks ----
-  if (!Array.isArray(meta.blocks)) return bad('blocks must be a list')
-  const rawBlocks: unknown[] = meta.blocks
+/**
+ * Shared block rules for create and edit. `allowExisting` (edit only) lets an image
+ * block reference a current image with `existing` instead of uploading a `file`.
+ */
+function parseBlockList(raw: unknown, allowExisting: boolean): { pending: Pending[]; files: Set<string> } {
+  if (!Array.isArray(raw)) return bad('blocks must be a list')
+  const rawBlocks: unknown[] = raw
   if (rawBlocks.length < 1 || rawBlocks.length > 40) bad('A post needs between 1 and 40 blocks')
 
-  type Pending =
-    | { type: 'text'; text: string }
-    | { type: 'image'; file: string; alt: string; caption?: string }
   const pending: Pending[] = []
-  const referenced = new Set<string>()
+  const files = new Set<string>()
+  const existings = new Set<string>()
   for (const [i, b] of rawBlocks.entries()) {
     const n = i + 1
     if (!isPlainObject(b)) return bad(`Block ${n} is not valid`)
@@ -143,11 +149,25 @@ export async function parseUpload(form: FormData): Promise<ParsedPost> {
       if (len(text) > 20000) bad(`Block ${n}: text must be at most 20,000 characters`)
       pending.push({ type: 'text', text })
     } else if (b.type === 'image') {
-      checkKeys(b, ['type', 'file', 'alt', 'caption'], `block ${n}`)
-      if (typeof b.file !== 'string' || !IMG_FIELD_RE.test(b.file)) bad(`Block ${n}: invalid image reference`)
-      const file = b.file as string
-      if (referenced.has(file)) bad(`Block ${n}: image ${file} is used more than once`)
-      referenced.add(file)
+      checkKeys(b, allowExisting ? ['type', 'file', 'existing', 'alt', 'caption'] : ['type', 'file', 'alt', 'caption'], `block ${n}`)
+      let file: string | undefined
+      let existing: string | undefined
+      if (allowExisting && b.file !== undefined && b.existing !== undefined) {
+        bad(`Block ${n}: an image is either new or existing, not both`)
+      }
+      if (allowExisting && b.existing !== undefined) {
+        if (typeof b.existing !== 'string' || b.existing.length < 1 || b.existing.length > 300) {
+          bad(`Block ${n}: invalid image reference`)
+        }
+        existing = b.existing as string
+        if (existings.has(existing)) bad(`Block ${n}: an existing image is used more than once`)
+        existings.add(existing)
+      } else {
+        if (typeof b.file !== 'string' || !IMG_FIELD_RE.test(b.file)) bad(`Block ${n}: invalid image reference`)
+        file = b.file as string
+        if (files.has(file)) bad(`Block ${n}: image ${file} is used more than once`)
+        files.add(file)
+      }
       const alt = str(b.alt, `Block ${n} alt text`)
       if (alt.length === 0) bad(`Block ${n}: alt text is required`)
       if (len(alt) > 200) bad(`Block ${n}: alt text must be at most 200 characters`)
@@ -157,7 +177,11 @@ export async function parseUpload(form: FormData): Promise<ParsedPost> {
         if (len(caption) > 200) bad(`Block ${n}: caption must be at most 200 characters`)
         if (caption === '') caption = undefined
       }
-      pending.push(caption === undefined ? { type: 'image', file, alt } : { type: 'image', file, alt, caption })
+      const out: Pending = { type: 'image', alt }
+      if (file !== undefined) out.file = file
+      if (existing !== undefined) out.existing = existing
+      if (caption !== undefined) out.caption = caption
+      pending.push(out)
     } else {
       bad(`Block ${n} has an unknown type`)
     }
@@ -169,15 +193,34 @@ export async function parseUpload(form: FormData): Promise<ParsedPost> {
       bad('Two images can\'t be next to each other; put text between them')
     }
   }
-  if (referenced.size > MAX_IMAGES) bad('At most 20 images are allowed')
+  if (files.size + existings.size > MAX_IMAGES) bad('At most 20 images are allowed')
+  return { pending, files }
+}
 
-  // ---- every imgN present must be referenced, every reference present ----
+/** Every imgN present must be referenced, and every reference present. */
+function checkFilesMatch(seen: Set<string>, referenced: Set<string>) {
   for (const key of seen) {
     if (IMG_FIELD_RE.test(key) && !referenced.has(key)) bad(`Image ${key} is not used by any block`)
   }
   for (const file of referenced) {
     if (!seen.has(file)) bad(`Image ${file} is referenced but missing`)
   }
+}
+
+export async function parseUpload(form: FormData): Promise<ParsedPost> {
+  const seen = checkFormFields(form)
+  const meta = parseMeta(form)
+  checkKeys(meta, ['title', 'date', 'excerpt', 'blocks'], 'meta')
+  const { title, excerpt, date } = parseTitleDateExcerpt(meta)
+
+  // ---- slug ----
+  const slug = slugify(title)
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || slug.length < 3 || slug.length > 100) {
+    bad('Title must produce a URL of 3 to 100 letters, numbers and dashes. Use more letters or numbers.')
+  }
+
+  const { pending, files } = parseBlockList(meta.blocks, false)
+  checkFilesMatch(seen, files)
 
   // ---- images ----
   const cover = await readImage(form.get('cover'), 'Cover image')
@@ -186,7 +229,7 @@ export async function parseUpload(form: FormData): Promise<ParsedPost> {
     if (p.type === 'text') {
       blocks.push(p)
     } else {
-      const image = await readImage(form.get(p.file), `Image in block ${i + 1}`)
+      const image = await readImage(form.get(p.file as string), `Image in block ${i + 1}`)
       blocks.push(
         p.caption === undefined
           ? { type: 'image', alt: p.alt, image }
@@ -196,4 +239,74 @@ export async function parseUpload(form: FormData): Promise<ParsedPost> {
   }
 
   return { title, date, excerpt, slug, blocks, cover }
+}
+
+// ---------------------------------------------------------------- edit
+
+export type EditBlock =
+  | { type: 'text'; text: string }
+  | { type: 'image'; alt: string; caption?: string; image: ImageData }
+  | { type: 'image'; alt: string; caption?: string; existing: string }
+
+export interface ParsedEdit {
+  version: string
+  title: string
+  date: string
+  excerpt: string
+  blocks: EditBlock[]
+  /** Present only when the cover is being replaced. */
+  cover?: ImageData
+}
+
+export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
+/**
+ * Validates the `:slug` path segment. Returns null for anything that isn't a plain
+ * slug (1-100 chars), including anything that only becomes a path after
+ * percent-decoding (`%2F`, `..`).
+ */
+export function parsePathSlug(segment: string): string | null {
+  let slug: string
+  try {
+    slug = decodeURIComponent(segment)
+  } catch {
+    return null
+  }
+  return slug.length >= 1 && slug.length <= 100 && SLUG_RE.test(slug) ? slug : null
+}
+
+export async function parseEdit(form: FormData): Promise<ParsedEdit> {
+  const seen = checkFormFields(form)
+  const meta = parseMeta(form)
+  checkKeys(meta, ['version', 'title', 'date', 'excerpt', 'blocks'], 'meta')
+  if (typeof meta.version !== 'string' || meta.version.length < 1 || meta.version.length > 200) {
+    bad('version is required')
+  }
+  const version = meta.version as string
+  // The slug never changes on edit, so the title only needs to be valid text.
+  const { title, excerpt, date } = parseTitleDateExcerpt(meta)
+
+  const { pending, files } = parseBlockList(meta.blocks, true)
+  checkFilesMatch(seen, files)
+
+  const coverField = form.get('cover')
+  const cover = coverField === null ? undefined : await readImage(coverField, 'Cover image')
+
+  const blocks: EditBlock[] = []
+  for (const [i, p] of pending.entries()) {
+    if (p.type === 'text') {
+      blocks.push(p)
+      continue
+    }
+    const base = p.caption === undefined ? { alt: p.alt } : { alt: p.alt, caption: p.caption }
+    if (p.existing !== undefined) {
+      blocks.push({ type: 'image', ...base, existing: p.existing })
+    } else {
+      const image = await readImage(form.get(p.file as string), `Image in block ${i + 1}`)
+      blocks.push({ type: 'image', ...base, image })
+    }
+  }
+  const out: ParsedEdit = { version, title, date, excerpt, blocks }
+  if (cover) out.cover = cover
+  return out
 }
