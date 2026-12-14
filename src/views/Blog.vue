@@ -35,7 +35,12 @@
           :key="post.id"
           class="bg-white rounded-lg shadow-md overflow-hidden"
         >
-          <img :src="BLOG_BASE_URL + '/blog/images/' + post.slug" :alt="post.title" class="w-full h-48 object-cover" />
+          <img
+            :src="cardImage(post)"
+            :alt="post.title"
+            :class="isFallback(post) ? 'w-full h-48 object-contain p-8 bg-green-50' : 'w-full h-48 object-cover'"
+            @error="onImageError(post)"
+          />
           <div class="p-6">
             <p class="text-sm text-gray-500 mb-2">{{ post.date }}</p>
             <h2 class="text-xl font-semibold mb-2">{{ post.title }}</h2>
@@ -102,6 +107,18 @@ interface BlogPost {
 }
 
 const POSTS_PER_PAGE = 6
+const FALLBACK_IMAGE = '/logo.svg'
+
+// Cards whose cover is missing (LinkedIn posts without a picture have image: "") or failed to load show
+// the logo instead. Each card switches only once, so a failing fallback can never loop.
+const failedImages = ref<Set<string>>(new Set())
+const isFallback = (post: BlogPost) => !post.image || failedImages.value.has(post.slug)
+const cardImage = (post: BlogPost) =>
+  isFallback(post) ? FALLBACK_IMAGE : BLOG_BASE_URL + '/blog/images/' + post.slug
+const onImageError = (post: BlogPost) => {
+  if (failedImages.value.has(post.slug)) return
+  failedImages.value = new Set(failedImages.value).add(post.slug)
+}
 
 const allPosts = ref<BlogPost[]>([])
 const loading = ref(true)

@@ -1,3 +1,4 @@
+import { LINKEDIN_URL_ERROR, parseLinkedInUrl } from '../shared/linkedin'
 import { sniffImage, type ImageKind } from './images'
 
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -19,7 +20,15 @@ export interface ParsedPost {
   excerpt: string
   slug: string
   blocks: ParsedBlock[]
-  cover: ImageData
+  /** Required unless the post has a LinkedIn `source`. */
+  cover?: ImageData
+  source?: PostSource
+}
+
+export interface PostSource {
+  type: 'linkedin'
+  /** Always the normalised form from parseLinkedInUrl, never the raw input. */
+  url: string
 }
 
 export class ValidationError extends Error {}
@@ -119,6 +128,18 @@ function parseMeta(form: FormData): Record<string, unknown> {
   return meta
 }
 
+/** Optional `source`: exactly `{ type: 'linkedin', url }` with a valid LinkedIn post link. */
+function parseSource(meta: Record<string, unknown>): PostSource | undefined {
+  if (meta.source === undefined) return undefined
+  const s = meta.source
+  if (!isPlainObject(s)) return bad('source must be an object')
+  checkKeys(s, ['type', 'url'], 'source')
+  if (s.type !== 'linkedin') bad('source type must be "linkedin"')
+  const url = parseLinkedInUrl(s.url)
+  if (url === null) return bad(LINKEDIN_URL_ERROR)
+  return { type: 'linkedin', url }
+}
+
 function parseTitleDateExcerpt(meta: Record<string, unknown>) {
   const title = singleLine(meta.title, 'Title', 150)
   const excerpt = singleLine(meta.excerpt, 'Excerpt', 300)
@@ -210,8 +231,9 @@ function checkFilesMatch(seen: Set<string>, referenced: Set<string>) {
 export async function parseUpload(form: FormData): Promise<ParsedPost> {
   const seen = checkFormFields(form)
   const meta = parseMeta(form)
-  checkKeys(meta, ['title', 'date', 'excerpt', 'blocks'], 'meta')
+  checkKeys(meta, ['title', 'date', 'excerpt', 'blocks', 'source'], 'meta')
   const { title, excerpt, date } = parseTitleDateExcerpt(meta)
+  const source = parseSource(meta)
 
   // ---- slug ----
   const slug = slugify(title)
@@ -223,7 +245,9 @@ export async function parseUpload(form: FormData): Promise<ParsedPost> {
   checkFilesMatch(seen, files)
 
   // ---- images ----
-  const cover = await readImage(form.get('cover'), 'Cover image')
+  // The cover is optional only for posts with a valid `source` (checked above); otherwise it is required.
+  const coverField = form.get('cover')
+  const cover = coverField === null && source ? undefined : await readImage(coverField, 'Cover image')
   const blocks: ParsedBlock[] = []
   for (const [i, p] of pending.entries()) {
     if (p.type === 'text') {
@@ -238,7 +262,10 @@ export async function parseUpload(form: FormData): Promise<ParsedPost> {
     }
   }
 
-  return { title, date, excerpt, slug, blocks, cover }
+  const out: ParsedPost = { title, date, excerpt, slug, blocks }
+  if (cover) out.cover = cover
+  if (source) out.source = source
+  return out
 }
 
 // ---------------------------------------------------------------- edit
@@ -256,6 +283,8 @@ export interface ParsedEdit {
   blocks: EditBlock[]
   /** Present only when the cover is being replaced. */
   cover?: ImageData
+  /** Absent means "no source": an edit without `source` removes an existing one. */
+  source?: PostSource
 }
 
 export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
@@ -278,13 +307,14 @@ export function parsePathSlug(segment: string): string | null {
 export async function parseEdit(form: FormData): Promise<ParsedEdit> {
   const seen = checkFormFields(form)
   const meta = parseMeta(form)
-  checkKeys(meta, ['version', 'title', 'date', 'excerpt', 'blocks'], 'meta')
+  checkKeys(meta, ['version', 'title', 'date', 'excerpt', 'blocks', 'source'], 'meta')
   if (typeof meta.version !== 'string' || meta.version.length < 1 || meta.version.length > 200) {
     bad('version is required')
   }
   const version = meta.version as string
   // The slug never changes on edit, so the title only needs to be valid text.
   const { title, excerpt, date } = parseTitleDateExcerpt(meta)
+  const source = parseSource(meta)
 
   const { pending, files } = parseBlockList(meta.blocks, true)
   checkFilesMatch(seen, files)
@@ -308,5 +338,6 @@ export async function parseEdit(form: FormData): Promise<ParsedEdit> {
   }
   const out: ParsedEdit = { version, title, date, excerpt, blocks }
   if (cover) out.cover = cover
+  if (source) out.source = source
   return out
 }

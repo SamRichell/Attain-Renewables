@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, reactive, ref } from 'vue'
 import { coverUrl, errorMessage, imageUrl, readJson, WRITE_HEADERS, type LoadedPost } from './api'
+import { LINKEDIN_URL_ERROR, parseLinkedInUrl } from '../../shared/linkedin'
 import { legacyToTextBlocks } from './legacy'
 import { btn, btnGhost, field } from './styles'
 
@@ -65,6 +66,9 @@ const isLegacy = !!props.post && !props.post.blocks
 const title = ref(props.post?.title ?? '')
 const date = ref(props.post ? dmyToIso(props.post.date) : today())
 const excerpt = ref(props.post?.excerpt ?? '')
+const sourceUrl = ref(props.post?.source?.url ?? '')
+/** Normalised link, or null when the field is empty or not a valid LinkedIn post link. */
+const validSource = computed(() => parseLinkedInUrl(sourceUrl.value))
 // previewUrl is a blob: URL for a newly chosen file (revoked when replaced).
 const cover = reactive<{ file: File | null; previewUrl: string }>({ file: null, previewUrl: '' })
 const currentCover = editing ? coverUrl(slug) : ''
@@ -147,7 +151,9 @@ function check(): string[] {
   const ex = clean(excerpt.value)
   if (!ex) out.push('Excerpt is required')
   else if (ex.includes('\n') || len(ex) > 300) out.push('Excerpt must be one line, up to 300 characters')
-  if (!editing || cover.file) checkImageFile(cover.file, 'Cover image', out)
+  if (sourceUrl.value.trim() && !validSource.value) out.push(LINKEDIN_URL_ERROR)
+  // A cover is optional only for a new post with a valid LinkedIn link (the server enforces the same).
+  if ((!editing && !validSource.value) || cover.file) checkImageFile(cover.file, 'Cover image', out)
 
   const bs = blocks.value
   if (imageCount.value > MAX_IMAGES) out.push(`At most ${MAX_IMAGES} images are allowed`)
@@ -205,6 +211,7 @@ async function submit() {
     excerpt: clean(excerpt.value),
     blocks: metaBlocks,
   }
+  if (validSource.value) meta.source = { type: 'linkedin', url: validSource.value }
   if (editing) meta.version = props.post?.version
   fd.append('meta', JSON.stringify(meta))
   if (cover.file) fd.append('cover', cover.file)
@@ -241,6 +248,7 @@ function resetForm() {
   title.value = ''
   date.value = today()
   excerpt.value = ''
+  sourceUrl.value = ''
   cover.file = null
   cover.previewUrl = ''
   blocks.value = [newText()]
@@ -291,7 +299,13 @@ const safeLink = (url: string) => (/^https:\/\//.test(url) ? url : '#')
       </div>
       <div>
         <label for="cover" class="mb-1 block text-sm font-medium">
-          {{ editing ? 'Replace cover (optional; JPEG, PNG or WebP, up to 5 MB)' : 'Cover image (JPEG, PNG or WebP, up to 5 MB)' }}
+          {{
+            editing
+              ? 'Replace cover (optional; JPEG, PNG or WebP, up to 5 MB)'
+              : validSource
+                ? 'Cover image (optional with a LinkedIn link; JPEG, PNG or WebP, up to 5 MB)'
+                : 'Cover image (JPEG, PNG or WebP, up to 5 MB)'
+          }}
         </label>
         <div v-if="editing && !cover.previewUrl && currentCover" class="mb-3">
           <p class="mb-1 text-xs text-gray-500">Current cover</p>
@@ -299,6 +313,12 @@ const safeLink = (url: string) => (/^https:\/\//.test(url) ? url : '#')
         </div>
         <input id="cover" type="file" :accept="ACCEPT" :class="field" @change="onCover" />
         <img v-if="cover.previewUrl" :src="cover.previewUrl" alt="Cover preview" class="mt-3 h-40 rounded-lg object-cover" />
+      </div>
+
+      <div>
+        <label for="source" class="mb-1 block text-sm font-medium">LinkedIn post link (optional)</label>
+        <input id="source" v-model="sourceUrl" type="text" maxlength="500" placeholder="https://www.linkedin.com/posts/…" :class="field" />
+        <p class="mt-1 text-xs text-gray-500">Shows "View the original post on LinkedIn" under the article. Empty it to remove the link.</p>
       </div>
 
       <fieldset class="space-y-4">
@@ -373,6 +393,9 @@ const safeLink = (url: string) => (/^https:\/\//.test(url) ? url : '#')
             <figcaption v-if="b.caption" class="mt-3 text-center text-sm text-gray-500">{{ b.caption }}</figcaption>
           </figure>
         </template>
+        <p v-if="validSource" class="mt-8">
+          <a :href="validSource" target="_blank" rel="noopener noreferrer" class="font-medium text-green-600 hover:underline">View the original post on LinkedIn →</a>
+        </p>
       </article>
     </section>
   </div>
