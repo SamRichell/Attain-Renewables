@@ -1,6 +1,6 @@
 <template>
   <Header />
-  <main :class="isHome ? 'min-h-screen' : 'min-h-screen pt-20'">
+  <main :class="isHome ? 'min-h-screen' : 'min-h-screen pt-[72px]'">
     <router-view />
   </main>
   <Footer />

@@ -12,6 +12,8 @@
     "blog:post": "node scripts/blog-post.mjs"
   },
   "dependencies": {
+    "@fontsource/ibm-plex-mono": "^5.3.2",
+    "@fontsource/ibm-plex-sans": "^5.3.1",
     "@tailwindcss/vite": "^4.2.2",
     "vue": "^3.5.30",
     "vue-router": "^4.6.4"

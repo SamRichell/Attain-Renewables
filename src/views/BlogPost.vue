@@ -1,50 +1,48 @@
 <template>
-  <div class="container mx-auto px-6 py-12">
+  <div class="w-full max-w-[720px] mx-auto px-6 py-12 md:py-16">
     <!-- Loading skeleton -->
-    <div v-if="loading" class="max-w-3xl mx-auto">
-      <div class="animate-pulse">
-        <div class="h-6 bg-gray-200 rounded w-32 mb-6"></div>
-        <div class="h-10 bg-gray-200 rounded w-3/4 mb-2"></div>
-        <div class="h-5 bg-gray-200 rounded w-1/4 mb-10"></div>
-        <div class="space-y-3">
-          <div class="h-4 bg-gray-200 rounded"></div>
-          <div class="h-4 bg-gray-200 rounded w-5/6"></div>
-          <div class="h-4 bg-gray-200 rounded w-4/5"></div>
-        </div>
+    <div v-if="loading">
+      <div class="h-5 bg-paper w-24 mb-8"></div>
+      <div class="h-12 bg-paper w-3/4 mb-4"></div>
+      <div class="h-4 bg-paper w-1/4 mb-10"></div>
+      <div class="space-y-3">
+        <div class="h-4 bg-paper"></div>
+        <div class="h-4 bg-paper w-5/6"></div>
+        <div class="h-4 bg-paper w-4/5"></div>
       </div>
     </div>
 
     <!-- Fetch error (non‑404) -->
-    <div v-else-if="error && !isNotFound" class="text-center py-12">
-      <p class="text-red-600 mb-4">{{ error }}</p>
+    <div v-else-if="error && !isNotFound" class="py-12">
+      <p class="text-red-700 mb-4">{{ error }}</p>
       <button
         @click="fetchPost"
-        class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
+        class="h-11 px-5 rounded-sm font-medium bg-pine text-paper hover:bg-pine-700 transition-colors duration-150"
       >
         Retry
       </button>
     </div>
 
     <!-- Post not found (404 or falsy post after fetch) -->
-    <div v-else-if="isNotFound || (!loading && !post)" class="text-center py-12">
-      <h2 class="text-2xl font-bold mb-3">Post not found</h2>
-      <router-link to="/blog" class="text-green-600 hover:underline">Return to blog</router-link>
+    <div v-else-if="isNotFound || (!loading && !post)" class="py-12">
+      <h2 class="text-3xl font-semibold tracking-[-0.015em] mb-4">Post not found</h2>
+      <router-link to="/blog" class="text-pine font-medium underline-offset-4 hover:underline">← Return to blog</router-link>
     </div>
 
     <!-- Success: full post -->
-    <div v-else-if="post" class="max-w-3xl mx-auto">
-      <router-link to="/blog" class="text-green-600 hover:underline mb-6 inline-block font-medium">
-        ← Back to blog
+    <div v-else-if="post">
+      <router-link to="/blog" class="text-pine font-medium underline-offset-4 hover:underline mb-8 inline-block">
+        ← All posts
       </router-link>
-      <h1 class="text-4xl font-bold mb-2">{{ post.title }}</h1>
-      <p class="text-gray-500 mb-10">{{ post.date }}</p>
+      <h1 class="text-4xl md:text-5xl font-semibold tracking-[-0.02em]">{{ post.title }}</h1>
+      <p class="font-mono text-sm text-muted mt-4 mb-10">{{ formatPostDate(post.date) }}</p>
       <div v-if="post.blocks && post.blocks.length">
         <template v-for="(block, i) in post.blocks" :key="i">
           <template v-if="block.type === 'text'">
             <p
               v-for="(para, j) in splitParagraphs(block.text)"
               :key="j"
-              class="text-lg leading-relaxed text-gray-800 mb-6"
+              class="text-[18px] leading-[1.75] text-ink mb-6"
             >
               <template v-for="(line, k) in para.split('\n')" :key="k"><br v-if="k > 0" />{{ line }}</template>
             </p>
@@ -54,20 +52,20 @@
               :src="resolveBlogImage(block.src)"
               :alt="block.alt ?? ''"
               loading="lazy"
-              class="w-full rounded-lg"
+              class="w-full"
             />
-            <figcaption v-if="block.caption" class="mt-3 text-sm text-gray-500 text-center">
+            <figcaption v-if="block.caption" class="mt-3 text-sm text-muted">
               {{ block.caption }}
             </figcaption>
           </figure>
         </template>
       </div>
       <template v-else>
-        <div class="prose prose-lg max-w-none mb-4" v-html="post.content"></div>
+        <div class="legacy-post mb-4" v-html="post.content"></div>
         <img :src="BLOG_BASE_URL + '/blog/images/' + post.slug" :alt="post.title" class="w-full object-cover" />
       </template>
-      <p v-if="linkedinHref" class="mt-10">
-        <a :href="linkedinHref" target="_blank" rel="noopener noreferrer" class="text-green-600 hover:underline font-medium">
+      <p v-if="linkedinHref" class="border-t border-line-soft pt-6 mt-12">
+        <a :href="linkedinHref" target="_blank" rel="noopener noreferrer" class="text-pine font-medium underline-offset-4 hover:underline">
           View the original post on LinkedIn →
         </a>
       </p>
@@ -78,7 +76,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
-import { BLOG_BASE_URL, resolveBlogImage } from '../lib/blog'
+import { BLOG_BASE_URL, resolveBlogImage, formatPostDate } from '../lib/blog'
 
 interface TextBlock {
   type: 'text'
@@ -195,3 +193,15 @@ onUnmounted(() => {
   }
 })
 </script>
+
+<style scoped>
+/* Legacy posts are stored as HTML strings, so their paragraphs are styled from here */
+.legacy-post :deep(p) {
+  font-size: 18px;
+  line-height: 1.75;
+  margin-bottom: 1.5rem;
+}
+.legacy-post :deep(img) {
+  width: 100%;
+}
+</style>

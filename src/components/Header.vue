@@ -1,108 +1,111 @@
 <template>
-  <header class="transition-all duration-300" :class="headerClass">
-    <nav class="w-full max-w-screen-xl mx-auto px-6 py-4 flex justify-between items-center">
-      <!-- Logo -->
-      <router-link to="/" class="shrink-0">
-        <img :src="logoSrc" class="h-12 xl:h-20 w-auto block object-contain" alt="Logo" />
+  <header
+    class="fixed top-0 left-0 right-0 z-50 h-[72px] transition-colors duration-150"
+    :class="isTransparent ? 'bg-transparent' : 'bg-white border-b border-line-soft'"
+  >
+    <nav class="w-full max-w-screen-xl mx-auto px-6 h-full flex justify-between items-center">
+      <router-link to="/" class="shrink-0" aria-label="Attain Renewables home">
+        <img :src="logoSrc" class="h-9 xl:h-10 w-auto block" alt="Attain Renewables" />
       </router-link>
- 
+
       <!-- Desktop nav -->
-      <div class="hidden md:flex items-center gap-6">
+      <div class="hidden md:flex items-center gap-8">
         <router-link
           v-for="link in navLinks"
           :key="link.to"
           :to="link.to"
-          class="transition-colors duration-200 text-sm font-medium"
-          :class="isTransparent ? 'text-green-100 hover:text-white' : 'text-gray-700 hover:text-green-600'"
+          class="relative text-[15px] font-medium transition-colors duration-150"
+          :class="[
+            isTransparent ? 'text-paper' : 'text-ink',
+            isActive(link.to) ? 'opacity-100' : 'opacity-70 hover:opacity-100',
+          ]"
         >
           {{ link.label }}
+          <span
+            v-if="isActive(link.to)"
+            class="absolute left-0 right-0 -bottom-[6px] h-0.5 bg-moss"
+          ></span>
         </router-link>
-        <router-link
-          to="/quote"
-          class="px-4 py-2 rounded-full text-sm font-semibold transition-all duration-200 whitespace-nowrap"
-          :class="isTransparent ? 'bg-white/20 border border-white/40 text-white hover:bg-white/30' : 'bg-green-600 text-white hover:bg-green-700'"
-        >
-          Get a Quote
-        </router-link>
+        <AppButton to="/quote" small :on-dark="isTransparent">Get a quote</AppButton>
       </div>
- 
+
       <!-- Mobile hamburger button -->
       <button
-        class="md:hidden flex flex-col justify-center items-center w-9 h-9 gap-1.5 rounded-lg transition"
-        :class="isTransparent ? 'text-white' : 'text-gray-700'"
+        class="md:hidden flex flex-col justify-center items-center w-10 h-10 gap-[5px]"
+        :class="isTransparent ? 'text-paper' : 'text-ink'"
         @click="mobileOpen = !mobileOpen"
         aria-label="Toggle menu"
+        :aria-expanded="mobileOpen"
       >
         <span
-          class="block w-6 h-0.5 bg-current transition-all duration-300 origin-center"
-          :class="mobileOpen ? 'translate-y-2 rotate-45' : ''"
+          class="block w-6 h-0.5 bg-current origin-center"
+          :class="mobileOpen ? 'translate-y-[7px] rotate-45' : ''"
         ></span>
+        <span class="block w-6 h-0.5 bg-current" :class="mobileOpen ? 'opacity-0' : ''"></span>
         <span
-          class="block w-6 h-0.5 bg-current transition-all duration-300"
-          :class="mobileOpen ? 'opacity-0 scale-x-0' : ''"
-        ></span>
-        <span
-          class="block w-6 h-0.5 bg-current transition-all duration-300 origin-center"
-          :class="mobileOpen ? '-translate-y-2 -rotate-45' : ''"
+          class="block w-6 h-0.5 bg-current origin-center"
+          :class="mobileOpen ? '-translate-y-[7px] -rotate-45' : ''"
         ></span>
       </button>
     </nav>
- 
-    <!-- Mobile dropdown menu -->
+
+    <!-- Mobile panel -->
     <div
-      class="md:hidden overflow-hidden transition-all duration-300 border-t border-gray-100"
-      :class="mobileOpen ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0 border-transparent'"
+      v-show="mobileOpen"
+      class="md:hidden absolute top-full left-0 right-0 bg-white border-b border-line-soft"
     >
-      <div class="w-full max-w-screen-xl mx-auto px-6 py-4 flex flex-col gap-1">
+      <div class="w-full max-w-screen-xl mx-auto px-6 pb-6 flex flex-col">
         <router-link
           v-for="link in navLinks"
           :key="link.to"
           :to="link.to"
-          class="py-3 px-2 text-sm font-medium rounded-lg transition-colors duration-200 text-gray-700 hover:text-green-600 hover:bg-green-50"
+          class="py-4 text-[15px] font-medium border-b border-line-soft"
+          :class="isActive(link.to) ? 'text-pine' : 'text-ink'"
           @click="mobileOpen = false"
         >
           {{ link.label }}
         </router-link>
-        <router-link
-          to="/quote"
-          class="mt-2 px-4 py-3 rounded-full text-sm font-semibold text-center bg-green-600 text-white hover:bg-green-700 transition-all duration-200"
-          @click="mobileOpen = false"
-        >
-          Get a Quote
-        </router-link>
+        <AppButton to="/quote" class="mt-6 w-full" @click="mobileOpen = false">Get a quote</AppButton>
       </div>
     </div>
   </header>
 </template>
- 
+
 <script setup lang="ts">
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
- 
+import AppButton from './AppButton.vue'
+
 const route = useRoute()
 const isHome = computed(() => route.name === 'Home')
 const mobileOpen = ref(false)
- 
-// Transparent only when on the home page AND the mobile menu is closed
-const isTransparent = computed(() => isHome.value && !mobileOpen.value)
- 
-const headerClass = computed(() =>
-  isTransparent.value
-    ? 'absolute top-0 left-0 right-0 z-50 bg-transparent'
-    : 'bg-white shadow-md fixed top-0 left-0 right-0 z-50'
-)
- 
-const logoSrc = computed(() =>
-  isTransparent.value ? '/logoWhite.svg' : '/logo.svg'
-)
- 
+
+// Presentation only: scroll state for the transparent home header
+const scrolled = ref(false)
+const onScroll = () => {
+  scrolled.value = window.scrollY > 24
+}
+onMounted(() => {
+  onScroll()
+  window.addEventListener('scroll', onScroll, { passive: true })
+})
+onUnmounted(() => window.removeEventListener('scroll', onScroll))
+
+// Transparent only on the home page, at the top of the page, with the mobile menu closed
+const isTransparent = computed(() => isHome.value && !scrolled.value && !mobileOpen.value)
+
+const logoSrc = computed(() => (isTransparent.value ? '/logoWhite.svg' : '/logo.svg'))
+
 // Close mobile menu on route change
 watch(() => route.path, () => { mobileOpen.value = false })
- 
+
 const navLinks = [
   { to: '/',         label: 'Home'     },
   { to: '/products', label: 'Products' },
   { to: '/about',    label: 'About'    },
   { to: '/blog',     label: 'Blog'     },
 ]
+
+const isActive = (to: string) =>
+  to === '/' ? route.path === '/' : route.path === to || route.path.startsWith(to + '/')
 </script>

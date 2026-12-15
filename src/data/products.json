@@ -4,41 +4,41 @@
     "name": "Mobile Battery Power",
     "description": "Rugged battery power systems for use on site, at sizes to suit your needs.",
     "category": "Battery",
-    "image": "https://placehold.co/600x400?text=Solar+Panel"
+    "image": "https://cdn.attainrenewables.com/images/SitePower.png"
   },
   {
     "id": 2,
     "name": "Static battery systems",
     "description": "From 100kW to 5MW, choose the BESS you need, providing the best value battery storage.",
     "category": "Battery",
-    "image": "https://placehold.co/600x400?text=Wind+Turbine"
+    "image": "https://cdn.attainrenewables.com/images/Batteries.jpg"
   },
   {
     "id": 3,
     "name": "Solar Panels",
     "description": "Solar panels in standard and custom sizes, delivered in bulk to keep the price down.",
     "category": "Solar",
-    "image": "https://placehold.co/600x400?text=Battery"
+    "image": "https://cdn.attainrenewables.com/images/SolarPanels.jpg"
   },
   {
     "id": 4,
     "name": "Solar Lighting",
     "description": "Mobile solar/battery and hybrid/battery lighting units to reduce your diesel consumption further.",
     "category": "Solar",
-    "image": "https://placehold.co/600x400?text=Bifacial+Solar"
+    "image": ""
   },
   {
     "id": 5,
     "name": "Wind Turbines",
     "description": "Vertical and horizontal axis wind turbines that complement solar power generation",
     "category": "Wind",
-    "image": "https://placehold.co/600x400?text=Inverter"
+    "image": ""
   },
   {
     "id": 6,
     "name": "Inverters & Converters",
     "description": "Inverters, 12V & 24V batteries, battery cells, cables and mounting systems, etc",
     "category": "Inverter & Converter",
-    "image": "https://placehold.co/600x400?text=Horizontal+Turbine"
+    "image": ""
   }
 ]
