@@ -1,1 +1,46 @@
 @import "tailwindcss";
+@import "@fontsource/ibm-plex-sans/400.css";
+@import "@fontsource/ibm-plex-sans/500.css";
+@import "@fontsource/ibm-plex-sans/600.css";
+@import "@fontsource/ibm-plex-mono/400.css";
+@import "@fontsource/ibm-plex-mono/500.css";
+
+@theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+  --color-ink: #16211d;
+  --color-muted: #59635e;
+  --color-pine: #2d473e;
+  --color-pine-700: #233932;
+  --color-pine-900: #1a2b25;
+  --color-moss: #6a8e4e;
+  --color-moss-700: #4f6b39;
+  --color-paper: #f4efe9;
+  --color-line: #ddd6cc;
+  --color-line-soft: #e8e4de;
+}
+
+@layer base {
+  html {
+    scroll-behavior: auto;
+  }
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: #fff;
+    font-size: 17px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: normal;
+    overflow-x: hidden;
+  }
+  ::selection {
+    background-color: color-mix(in srgb, var(--color-moss) 30%, transparent);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-moss);
+    outline-offset: 2px;
+  }
+}

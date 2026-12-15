@@ -1,83 +1,102 @@
 <template>
-  <div class="container mx-auto px-6 py-12">
-    <h1 class="text-4xl font-bold text-center mb-4">Our Products</h1>
-    <p class="text-center text-gray-600 mb-10">High-performance renewable energy equipment sourced from around the globe.</p>
- 
-    <!-- Category filter tabs -->
-    <div class="flex flex-wrap justify-center gap-3 mb-10">
-      <button
-        v-for="cat in categories"
-        :key="cat"
-        @click="selectCategory(cat)"
-        class="px-5 py-2 rounded-full border font-medium transition"
-        :class="selectedCategory === cat
-          ? 'bg-green-600 text-white border-green-600'
-          : 'border-gray-300 text-gray-700 hover:border-green-400 hover:text-green-700'"
-      >
-        {{ cat }}
-      </button>
-    </div>
- 
-    <!-- Product grid -->
-    <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-      <div
-        v-for="product in paginatedProducts"
-        :key="product.id"
-        class="bg-white rounded-lg shadow-md overflow-hidden flex flex-col"
-      >
-        <img :src="product.image" :alt="product.name" class="w-full h-48 object-cover">
-        <div class="p-6 flex flex-col flex-1">
-          <span class="text-xs font-semibold text-green-700 uppercase tracking-wide bg-green-50 px-2 py-1 rounded mb-3 inline-block">
-            {{ product.category }}
-          </span>
-          <h3 class="text-xl font-semibold mb-2">{{ product.name }}</h3>
-          <p class="text-gray-600 mb-4">{{ product.description }}</p>
-          <div class="flex justify-between items-center mt-auto">
-            <button class="bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700 transition">Inquire</button>
-          </div>
+  <div>
+    <!-- Page header -->
+    <section class="bg-paper py-16">
+      <div class="w-full max-w-screen-xl mx-auto px-6">
+        <Eyebrow>Products</Eyebrow>
+        <h1 class="mt-4 text-4xl md:text-5xl font-semibold tracking-[-0.02em]">Products</h1>
+        <p class="mt-4 max-w-2xl text-muted">Renewable energy equipment sourced direct from manufacturers, supplied to UK businesses.</p>
+      </div>
+    </section>
+
+    <section class="py-16 md:py-20">
+      <div class="w-full max-w-screen-xl mx-auto px-6">
+        <!-- Category filter tabs -->
+        <div class="flex flex-wrap gap-x-8 gap-y-2 mb-12 border-b border-line-soft">
+          <button
+            v-for="cat in categories"
+            :key="cat"
+            @click="selectCategory(cat)"
+            class="pb-3 -mb-px text-[15px] font-medium border-b-2 transition-colors duration-150"
+            :class="selectedCategory === cat
+              ? 'border-pine text-ink'
+              : 'border-transparent text-muted hover:text-ink'"
+          >
+            {{ cat }}
+          </button>
+        </div>
+
+        <!-- Product grid -->
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <article
+            v-for="product in paginatedProducts"
+            :key="product.id"
+            class="border border-line-soft flex flex-col bg-white"
+          >
+            <img
+              v-if="product.image"
+              :src="product.image"
+              :alt="product.name"
+              class="w-full aspect-[4/3] object-cover"
+            />
+            <div v-else class="relative aspect-[4/3] bg-paper overflow-hidden" aria-hidden="true">
+              <span class="absolute top-4 left-4 font-mono text-xs uppercase tracking-[0.12em] text-muted">{{ product.category }}</span>
+              <img src="/logo.svg" alt="" class="absolute inset-0 m-auto h-10 w-auto opacity-35" />
+            </div>
+            <div class="p-6 flex flex-col flex-1">
+              <p class="font-mono text-xs uppercase tracking-[0.12em] text-moss-700">{{ product.category }}</p>
+              <h3 class="mt-2 text-xl font-semibold">{{ product.name }}</h3>
+              <p class="mt-2 text-muted flex-1">{{ product.description }}</p>
+              <div class="mt-6">
+                <AppButton to="/quote" variant="secondary" small>Enquire</AppButton>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <!-- Empty state -->
+        <div v-if="filteredProducts.length === 0" class="py-20 text-muted">
+          <p class="text-xl">No products found in this category.</p>
+        </div>
+
+        <!-- Pagination -->
+        <div v-if="totalPages > 1" class="flex flex-wrap items-center gap-2 mt-12">
+          <button
+            @click="goToPage(currentPage - 1)"
+            :disabled="currentPage === 1"
+            class="h-10 px-4 rounded-sm border border-line text-ink disabled:opacity-40 disabled:cursor-not-allowed hover:border-ink transition-colors duration-150"
+          >
+            ← Previous
+          </button>
+          <button
+            v-for="page in totalPages"
+            :key="page"
+            @click="goToPage(page)"
+            class="w-10 h-10 rounded-sm border font-mono text-sm transition-colors duration-150"
+            :class="page === currentPage
+              ? 'bg-pine text-paper border-pine'
+              : 'border-line text-ink hover:border-ink'"
+          >
+            {{ page }}
+          </button>
+          <button
+            @click="goToPage(currentPage + 1)"
+            :disabled="currentPage === totalPages"
+            class="h-10 px-4 rounded-sm border border-line text-ink disabled:opacity-40 disabled:cursor-not-allowed hover:border-ink transition-colors duration-150"
+          >
+            Next →
+          </button>
         </div>
       </div>
-    </div>
- 
-    <!-- Empty state -->
-    <div v-if="filteredProducts.length === 0" class="text-center py-20 text-gray-400">
-      <p class="text-xl">No products found in this category.</p>
-    </div>
- 
-    <!-- Pagination -->
-    <div v-if="totalPages > 1" class="flex justify-center items-center gap-3 mt-12">
-      <button
-        @click="goToPage(currentPage - 1)"
-        :disabled="currentPage === 1"
-        class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 transition"
-      >
-        ← Previous
-      </button>
-      <button
-        v-for="page in totalPages"
-        :key="page"
-        @click="goToPage(page)"
-        class="w-10 h-10 rounded-lg border transition"
-        :class="page === currentPage
-          ? 'bg-green-600 text-white border-green-600'
-          : 'border-gray-300 text-gray-700 hover:bg-gray-50'"
-      >
-        {{ page }}
-      </button>
-      <button
-        @click="goToPage(currentPage + 1)"
-        :disabled="currentPage === totalPages"
-        class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 transition"
-      >
-        Next →
-      </button>
-    </div>
+    </section>
   </div>
 </template>
- 
+
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import productsData from '../data/products.json'
+import AppButton from '../components/AppButton.vue'
+import Eyebrow from '../components/Eyebrow.vue'
  
 const PRODUCTS_PER_PAGE = 6
  

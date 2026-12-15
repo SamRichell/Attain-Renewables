@@ -1,100 +1,112 @@
 <template>
-  <div class="container mx-auto px-6 py-12">
-    <h1 class="text-4xl font-bold text-center mb-4">Blog</h1>
-    <p class="text-center text-gray-600 mb-12">Insights, news, and tips from the renewable energy world</p>
-
-    <!-- Error state -->
-    <div v-if="error" class="text-center py-12">
-      <p class="text-red-600 mb-4">{{ error }}</p>
-      <button
-        @click="fetchPosts"
-        class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition"
-      >
-        Retry
-      </button>
-    </div>
-
-    <!-- Loading skeleton (3 cards) -->
-    <div v-else-if="loading" class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-      <div v-for="n in 3" :key="n" class="bg-white rounded-lg shadow-md overflow-hidden">
-        <div class="w-full h-48 bg-gray-200 animate-pulse"></div>
-        <div class="p-6">
-          <div class="h-4 bg-gray-200 rounded animate-pulse mb-2 w-1/3"></div>
-          <div class="h-6 bg-gray-200 rounded animate-pulse mb-2"></div>
-          <div class="h-4 bg-gray-200 rounded animate-pulse mb-1"></div>
-          <div class="h-4 bg-gray-200 rounded animate-pulse w-3/4"></div>
-        </div>
+  <div>
+    <!-- Page header -->
+    <section class="bg-paper py-16">
+      <div class="w-full max-w-screen-xl mx-auto px-6">
+        <Eyebrow>Blog</Eyebrow>
+        <h1 class="mt-4 text-4xl md:text-5xl font-semibold tracking-[-0.02em]">News and insights</h1>
+        <p class="mt-4 max-w-2xl text-muted">Insights, news, and tips from the renewable energy world</p>
       </div>
-    </div>
+    </section>
 
-    <!-- Posts grid -->
-    <div v-else>
-      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
-        <div
-          v-for="post in paginatedPosts"
-          :key="post.id"
-          class="bg-white rounded-lg shadow-md overflow-hidden"
-        >
-          <img
-            :src="cardImage(post)"
-            :alt="post.title"
-            :class="isFallback(post) ? 'w-full h-48 object-contain p-8 bg-green-50' : 'w-full h-48 object-cover'"
-            @error="onImageError(post)"
-          />
-          <div class="p-6">
-            <p class="text-sm text-gray-500 mb-2">{{ post.date }}</p>
-            <h2 class="text-xl font-semibold mb-2">{{ post.title }}</h2>
-            <p class="text-gray-600 mb-4">{{ post.excerpt }}</p>
-            <router-link :to="`/blog/${post.slug}`" class="text-green-600 hover:underline font-medium">
-              Read more →
-            </router-link>
+    <section class="py-16 md:py-20">
+      <div class="w-full max-w-screen-xl mx-auto px-6">
+
+        <!-- Error state -->
+        <div v-if="error" class="py-12">
+          <p class="text-red-700 mb-4">{{ error }}</p>
+          <button
+            @click="fetchPosts"
+            class="h-11 px-5 rounded-sm font-medium bg-pine text-paper hover:bg-pine-700 transition-colors duration-150"
+          >
+            Retry
+          </button>
+        </div>
+
+        <!-- Loading skeleton (3 cards) -->
+        <div v-else-if="loading" class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+          <div v-for="n in 3" :key="n" class="border border-line-soft">
+            <div class="w-full aspect-[16/10] bg-paper"></div>
+            <div class="p-6">
+              <div class="h-4 bg-paper mb-3 w-1/3"></div>
+              <div class="h-6 bg-paper mb-3"></div>
+              <div class="h-4 bg-paper mb-2"></div>
+              <div class="h-4 bg-paper w-3/4"></div>
+            </div>
           </div>
         </div>
+
+        <!-- Posts grid -->
+        <div v-else>
+          <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <article
+              v-for="post in paginatedPosts"
+              :key="post.id"
+              class="border border-line-soft bg-white flex flex-col"
+            >
+              <img
+                :src="cardImage(post)"
+                :alt="post.title"
+                :class="isFallback(post) ? 'w-full aspect-[16/10] object-contain p-10 bg-paper' : 'w-full aspect-[16/10] object-cover'"
+                @error="onImageError(post)"
+              />
+              <div class="p-6 flex flex-col flex-1">
+                <p class="font-mono text-xs text-muted mb-3">{{ formatPostDate(post.date) }}</p>
+                <h2 class="text-xl font-semibold mb-2">{{ post.title }}</h2>
+                <p class="text-muted mb-5 flex-1">{{ post.excerpt }}</p>
+                <router-link :to="`/blog/${post.slug}`" class="text-pine font-medium underline-offset-4 hover:underline">
+                  Read more →
+                </router-link>
+              </div>
+            </article>
+          </div>
+
+          <!-- Pagination controls -->
+          <div v-if="totalPages > 1" class="flex flex-wrap items-center gap-2 mt-12">
+            <button
+              @click="goToPage(currentPage - 1)"
+              :disabled="currentPage === 1"
+              class="h-10 px-4 rounded-sm border border-line text-ink disabled:opacity-40 disabled:cursor-not-allowed hover:border-ink transition-colors duration-150"
+            >
+              ← Previous
+            </button>
+
+            <button
+              v-for="page in totalPages"
+              :key="page"
+              @click="goToPage(page)"
+              class="w-10 h-10 rounded-sm border font-mono text-sm transition-colors duration-150"
+              :class="
+                page === currentPage
+                  ? 'bg-pine text-paper border-pine'
+                  : 'border-line text-ink hover:border-ink'
+              "
+            >
+              {{ page }}
+            </button>
+
+            <button
+              @click="goToPage(currentPage + 1)"
+              :disabled="currentPage === totalPages"
+              class="h-10 px-4 rounded-sm border border-line text-ink disabled:opacity-40 disabled:cursor-not-allowed hover:border-ink transition-colors duration-150"
+            >
+              Next →
+            </button>
+          </div>
+
+          <p v-if="totalPages > 1" class="font-mono text-xs text-muted mt-4">
+            Page {{ currentPage }} of {{ totalPages }} — {{ allPosts.length }} posts total
+          </p>
+        </div>
       </div>
-
-      <!-- Pagination controls -->
-      <div v-if="totalPages > 1" class="flex justify-center items-center gap-3 mt-12">
-        <button
-          @click="goToPage(currentPage - 1)"
-          :disabled="currentPage === 1"
-          class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 transition"
-        >
-          ← Previous
-        </button>
-
-        <button
-          v-for="page in totalPages"
-          :key="page"
-          @click="goToPage(page)"
-          class="w-10 h-10 rounded-lg border transition"
-          :class="
-            page === currentPage
-              ? 'bg-green-600 text-white border-green-600'
-              : 'border-gray-300 text-gray-700 hover:bg-gray-50'
-          "
-        >
-          {{ page }}
-        </button>
-
-        <button
-          @click="goToPage(currentPage + 1)"
-          :disabled="currentPage === totalPages"
-          class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-gray-50 transition"
-        >
-          Next →
-        </button>
-      </div>
-
-      <p v-if="totalPages > 1" class="text-center text-gray-400 text-sm mt-4">
-        Page {{ currentPage }} of {{ totalPages }} — {{ allPosts.length }} posts total
-      </p>
-    </div>
+    </section>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
-import { BLOG_BASE_URL } from '../lib/blog'
+import { BLOG_BASE_URL, formatPostDate } from '../lib/blog'
+import Eyebrow from '../components/Eyebrow.vue'
 
 // Types for blog post metadata
 interface BlogPost {
@@ -198,8 +210,3 @@ onUnmounted(() => {
 })
 </script>
 
-<style>
-img {
-  object-fit: contain;
-}
-</style>
