@@ -12,7 +12,7 @@
         <div>
           <h2 :class="headingClass">Contact</h2>
           <ul class="space-y-2 text-[15px]">
-            <li><a href="mailto:martin@attainrenewables.com" class="hover:text-white transition-colors duration-150 break-all">martin@attainrenewables.com</a></li>
+            <li><a href="mailto:martin@attainrenewables.com" class="whitespace-nowrap hover:text-white transition-colors duration-150">martin@attainrenewables.com</a></li>
             <li><a href="tel:+447388568711" class="hover:text-white transition-colors duration-150">+44 (0)7388 568711</a></li>
           </ul>
         </div>

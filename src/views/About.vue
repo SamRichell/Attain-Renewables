@@ -26,7 +26,7 @@
         <aside class="lg:col-span-5 lg:col-start-8 self-start border border-line p-6">
           <h2 class="text-xl font-semibold">Contact</h2>
           <ul class="mt-4 space-y-2">
-            <li><a href="mailto:martin@attainrenewables.com" class="text-pine font-medium underline-offset-4 hover:underline">martin@attainrenewables.com</a></li>
+            <li><a href="mailto:martin@attainrenewables.com" class="whitespace-nowrap text-pine font-medium underline-offset-4 hover:underline">martin@attainrenewables.com</a></li>
             <li><a href="tel:+447388568711" class="text-pine font-medium underline-offset-4 hover:underline">+44 (0)7388 568711</a></li>
           </ul>
           <hr class="my-6 border-line" />
