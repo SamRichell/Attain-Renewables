@@ -74,9 +74,10 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { BLOG_BASE_URL, resolveBlogImage, formatPostDate } from '../lib/blog'
+import { setSeo } from '../lib/seo'
 
 interface TextBlock {
   type: 'text'
@@ -132,6 +133,24 @@ const post = ref<BlogPost | null>(null)
 const loading = ref(true)
 const error = ref<string | null>(null)
 const isNotFound = ref(false)
+
+// SEO only: title and description come from the loaded post
+watch(
+  () => [post.value, isNotFound.value] as const,
+  ([p, missing]) => {
+    const path = `/blog/${slug}`
+    if (missing) return setSeo({ title: 'Post not found', path, noindex: true })
+    if (!p) return
+    const firstText =
+      p.blocks?.find((b): b is TextBlock => b.type === 'text')?.text ?? p.content?.replace(/<[^>]*>/g, ' ') ?? ''
+    const summary = firstText.replace(/\s+/g, ' ').trim()
+    setSeo({
+      title: p.title,
+      description: summary ? (summary.length > 155 ? summary.slice(0, 152).trimEnd() + '...' : summary) : undefined,
+      path,
+    })
+  }
+)
 
 let abortController: AbortController | null = null
 
